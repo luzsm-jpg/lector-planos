@@ -1,0 +1,10 @@
+node_modules/
+*.dwg
+*.DWG
+*.dxf
+*.DXF
+*.skp
+*.SKP
+*.pdf
+*.PDF
+!ejemplo/casa-ejemplo.dxf

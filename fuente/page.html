@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lector de planos y modelos</title>
+<meta name="claude:search" content="Herramienta que lee archivos DWG, DXF y SKP en el navegador y muestra qué contienen: capas, tipos de objeto, textos, cotas, bloques, layouts, etiquetas, materiales y escenas. Se arrastran uno o varios archivos, se ve el dibujo sobre fondo oscuro, se listan posibles errores y se copia un informe para pegarlo en una IA. Visor e inspector de AutoCAD y SketchUp, extractor de datos CAD.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111,#f3f3ef);--mut:light-dark(#5c5c58,#b0b0a9);--pl:light-dark(#e6e6e2,#2b2b29);--ln:light-dark(#c9c9c4,#454542);--am:#ffe600}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2,p{margin:0}h1{font-size:clamp(24px,3.4vw,34px);font-weight:500;line-height:1.05}h2{font-size:21px;font-weight:500;margin-bottom:12px}
+.w{max-width:1240px;margin:auto;padding-inline:clamp(16px,4vw,40px)}
+button{font:inherit;color:inherit;cursor:pointer;min-height:44px;border:1px solid var(--ln);background:none;padding:8px 16px}
+button:focus-visible,input:focus-visible{outline:3px solid light-dark(#111,#ffe600);outline-offset:2px}
+.m{color:var(--mut);font-size:14px}.n{text-align:right;font-variant-numeric:tabular-nums}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:center;justify-content:space-between;padding-block:24px}
+header p{max-width:60ch;margin-top:6px}.sube{background:var(--am);color:#111;border:0;font-weight:700;padding:14px 24px}
+#estado{background:var(--pl);padding-block:10px}#estado.mal{background:light-dark(#ffd9d2,#5a1d12)}
+#tabs{display:flex;gap:4px;overflow-x:auto}#tabs button{flex:none;border:0;border-bottom:3px solid transparent;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#tabs button[aria-pressed=true]{border-color:var(--ink);font-weight:700}
+body.arr::after{content:"Suelta aquí tus archivos";position:fixed;inset:0;display:grid;place-items:center;background:#ffe600ee;color:#111;font-size:32px;font-weight:500;z-index:9}
+</style>
+<header class="w"><div><h1>Lector de planos y modelos</h1><p class="m">Lee DWG, DXF y SKP sin AutoCAD ni SketchUp. Los archivos se procesan en tu navegador y no se suben a ningún lado.</p></div>
+<button class="sube" id="abre">Elegir archivos</button><input type="file" id="archivo" multiple accept=".dwg,.dxf,.skp" hidden></header>
+<div id="estado" hidden role="status"><div class="w" id="estxt"></div></div>
+<nav class="w" id="tabs" aria-label="Archivos"></nav>
+<style>
+#vista{background:#1a1a19;color:#f3f3ef;border-block:1px solid #454542}
+#vista .in{max-width:1240px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr) 320px}
+#lz{position:relative;height:clamp(320px,58vh,600px)}canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#zoom{position:absolute;right:12px;bottom:12px;display:flex;background:#1a1a19}#zoom button{border-color:#5c5c58;min-width:44px;padding:0 12px;margin-left:-1px}
+#nota{position:absolute;left:16px;top:10px;font-size:14px;color:#c9c9c4;pointer-events:none}
+#lista{border-left:1px solid #454542;height:clamp(320px,58vh,600px);overflow:auto;padding:12px 0}
+#lista p{padding:0 16px 8px;font-size:14px;color:#c9c9c4}
+#lista button{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;border:0;text-align:left;padding:6px 16px;color:#f3f3ef}
+#lista button:hover{background:#2b2b29}#lista button[aria-pressed=true]{background:#f3f3ef;color:#111}#lista i,td i{width:14px;height:14px;border:1px solid #8a8a85;display:inline-block}#lista span{overflow-wrap:anywhere;line-height:1.25}
+#lista .v{opacity:.55}
+@media(max-width:760px){#vista .in{grid-template-columns:minmax(0,1fr)}#lista{border-left:0;border-top:1px solid #454542;height:auto;max-height:260px}#lz{height:56vw;min-height:280px}}
+</style>
+<section id="vista" aria-label="Vista del dibujo"><div class="in"><div id="lz"><canvas id="cv"></canvas><div id="nota"></div><div id="zoom"><button id="zm" aria-label="Alejar">−</button><button id="zp" aria-label="Acercar">+</button><button id="zf">Ajustar</button></div></div><div id="lista"></div></div></section>
+<style>
+#pie{display:flex;flex-wrap:wrap;gap:8px;padding-block:20px}#copia{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#cuerpo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 48px;padding-bottom:64px}#cuerpo>section.a{grid-column:1/-1}
+table{border-collapse:collapse;width:100%;font-size:15px}th{text-align:left;font-weight:500;color:var(--mut);font-size:14px}th,td{padding:7px 12px 7px 0;border-bottom:1px solid var(--ln);vertical-align:top;overflow-wrap:anywhere}th.n,td.n{text-align:right;white-space:nowrap}
+.scroll{overflow-x:auto}.scroll th,.scroll td{overflow-wrap:normal}#tg{min-width:1180px}#tg td:nth-child(n+11){white-space:nowrap}.scroll table{min-width:720px}.scroll table td:first-child{min-width:140px}
+ul.o{list-style:none;margin:0;padding:0;columns:2;column-gap:48px}ul.o li{display:grid;grid-template-columns:40px minmax(0,1fr);gap:8px;padding:9px 0;border-bottom:1px solid var(--ln);break-inside:avoid}ul.o b{font-weight:700}
+.bar{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4em;gap:12px;align-items:center;padding:5px 0;font-size:15px}.bar u{display:block;height:12px;background:var(--ink);min-width:2px}
+dl{margin:0;display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr)}dt,dd{margin:0;padding:7px 12px 7px 0;border-bottom:1px solid var(--ln);overflow-wrap:anywhere}dt{color:var(--mut);font-size:14px}
+#busca{font:inherit;font-size:16px;width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--ln);background:none;color:inherit;margin-bottom:8px}
+.tope{max-height:420px;overflow:auto}.mas{margin-top:8px}mark{background:var(--am);color:#111;padding:0 4px}
+#grupo{background:var(--pl);padding-block:32px}footer{padding-block:24px}footer a{color:inherit}
+@media(max-width:760px){#cuerpo{grid-template-columns:minmax(0,1fr)}ul.o{columns:1}}
+</style>
+<div class="w" id="pie"><button id="copia">Copiar informe para IA</button><button id="dtxt" hidden>Descargar informe</button><button id="djson" hidden>Descargar datos (JSON)</button><span class="m" id="aviso" role="status" style="align-self:center"></span></div>
+<main class="w" id="cuerpo"></main>
+<section id="grupo" hidden><div class="w"><h2>Comparación del grupo</h2><div class="scroll"><table id="tg"></table></div><button class="mas" id="dcsv" hidden>Descargar tabla (CSV)</button></div></section>
+<footer class="w m">Las observaciones salen de reglas automáticas: son pistas para revisar, no una calificación. Motores: <a href="https://github.com/LibreDWG/libredwg">LibreDWG</a> (GPL-3.0) y <a href="https://github.com/iamahsanmehmood/openskp">OpenSKP</a> (MIT).</footer>
+<script>{
+const EJ=/*EJ*/null;
+const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),N=n=>Number(n).toLocaleString('es-MX'),F=n=>n==null?'—':(+n.toFixed(3)).toLocaleString('es-MX',{maximumFractionDigits:3});
+const C={L1:'Nomenclatura de capas',L2:'Calidades de línea',L3:'Tipos de línea',L4:'Elementos en capa incorrecta',L5:'Desorden de capas',B1:'Propiedades PorCapa',B5:'Ausencia de bloques',S4:'Falta de NPT',S5:'Ejes y cotas',C3:'Líneas encimadas',X4:'Entrega incompleta'};
+let fs=[{...EJ,nombre:'casa-ejemplo.dxf',ejemplo:true}],act=0,sel=null,V=null,dl=null;
+const A=()=>fs[act],cad=r=>r.formato!=='SKP';
+const color=c=>c.col==='#000000'?'#ffffff':c.col==='#0000ff'?'#5a78ff':c.col;
+
+/* dibujo */
+const cv=$('cv'),cx=cv.getContext('2d');
+function cajas(r){if(r.caja)return r.caja;const xs=[],ys=[];let n=0;for(const g of r.geo)if(g)n+=g.length/2;const p=Math.max(1,Math.floor(n/40000))*2;for(const g of r.geo)if(g)for(let i=0;i<g.length-1;i+=p){xs.push(g[i]);ys.push(g[i+1])}
+ if(!xs.length)return r.caja=null;xs.sort((a,b)=>a-b);ys.sort((a,b)=>a-b);const lim=v=>{const a=v[0],b=v[v.length-1],q=v[Math.floor(v.length*.01)],w=v[Math.ceil(v.length*.99)-1],d=w-q;return d>0&&b-a>d*6?[q-d*.1,w+d*.1]:[a,b]};return r.caja=[lim(xs),lim(ys)]}
+function ajusta(){const b=cajas(A()),w=cv.clientWidth,h=cv.clientHeight;if(!b){V=null;return pinta()}const dx=b[0][1]-b[0][0]||1,dy=b[1][1]-b[1][0]||1,k=Math.min(w/dx,h/dy)*.8;V={k,x:w/2-(b[0][0]+dx/2)*k,y:h/2+(b[1][0]+dy/2)*k};pinta()}
+let ped=0;function pinta(){if(!ped)ped=requestAnimationFrame(()=>{ped=0;dib()})}
+function dib(){const r=A(),d=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;if(cv.width!==Math.round(w*d)||cv.height!==Math.round(h*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d)}cx.setTransform(d,0,0,d,0,0);cx.clearRect(0,0,w,h);if(!V)return;
+ const {k,x,y}=V;cx.lineWidth=1;const orden=r.geo.map((_,i)=>i).sort((a,b)=>(a===sel)-(b===sel));
+ for(const i of orden){const g=r.geo[i],c=r.capas[i];if(!g||((c.off||c.frozen)&&i!==sel))continue;cx.globalAlpha=sel==null?.95:i===sel?1:.14;cx.strokeStyle=cad(r)?color(c):(i===sel?'#ffe600':'#e6e6e2');cx.lineWidth=i===sel?1.8:/^0\.[3-9]/.test(c.lw||'')?1.8:1;cx.beginPath();
+  for(let j=0;j<g.length;j+=4){const a=g[j]*k+x,b=y-g[j+1]*k,e=g[j+2]*k+x,f=y-g[j+3]*k;if((a<0&&e<0)||(a>w&&e>w)||(b<0&&f<0)||(b>h&&f>h))continue;cx.moveTo(a,b);cx.lineTo(e,f)}cx.stroke()}
+ for(const t of r.txt||[]){const c=r.capas[t.c],p=t.h*k;if(p<5||p>400||((c.off||c.frozen)&&t.c!==sel))continue;cx.globalAlpha=sel==null||t.c===sel?1:.14;cx.fillStyle=color(c);cx.font=p*1.3+'px "Hanken Grotesk",sans-serif';cx.save();cx.translate(t.x*k+x,y-t.y*k+(t.m?p:0));cx.rotate(-t.r);cx.fillText(t.t,0,0);cx.restore()}
+ cx.globalAlpha=1}
+function zoom(f,px=cv.clientWidth/2,py=cv.clientHeight/2){if(!V)return;V.x=px-(px-V.x)*f;V.y=py-(py-V.y)*f;V.k*=f;pinta()}
+$('zp').onclick=()=>zoom(1.4);$('zm').onclick=()=>zoom(1/1.4);$('zf').onclick=ajusta;
+cv.addEventListener('wheel',e=>{e.preventDefault();const b=cv.getBoundingClientRect();zoom(Math.exp(-e.deltaY*.0015),e.clientX-b.left,e.clientY-b.top)},{passive:false});
+const pt=new Map;cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);pt.set(e.pointerId,[e.clientX,e.clientY])};cv.onpointerup=cv.onpointercancel=e=>pt.delete(e.pointerId);
+cv.onpointermove=e=>{const o=pt.get(e.pointerId);if(!o||!V)return;if(pt.size===2){const z=[...pt].find(([i])=>i!==e.pointerId)[1],b=cv.getBoundingClientRect();zoom(Math.hypot(e.clientX-z[0],e.clientY-z[1])/(Math.hypot(o[0]-z[0],o[1]-z[1])||1),z[0]-b.left,z[1]-b.top)}else{V.x+=e.clientX-o[0];V.y+=e.clientY-o[1];pinta()}pt.set(e.pointerId,[e.clientX,e.clientY])};
+let an=0;const ro=new ResizeObserver(()=>{if(cv.clientWidth!==an){an=cv.clientWidth;ajusta()}else pinta()});ro.observe(cv);
+
+/* secciones */
+const tabla=(h,f)=>`<table><thead><tr>${h.map(x=>`<th${x[0]==='#'?' class="n"':''}>${E(x.replace('#',''))}</th>`).join('')}</tr></thead><tbody>${f.map(r=>`<tr>${r.map((c,i)=>`<td${h[i][0]==='#'?' class="n"':''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+const sec=(t,b,a)=>`<section${a?' class="a"':''}><h2>${E(t)}</h2>${b}</section>`,nada=t=>`<p class="m">${t}</p>`,tope=(x,n)=>n>10?`<div class="tope" tabindex="0">${x}</div>`:x;
+const top3=t=>Object.entries(t).sort((a,b)=>b[1]-a[1]).map(([k,v])=>E(k)+' '+N(v)).join(', ');
+const estado=c=>[c.off&&'apagada',c.frozen&&'congelada',c.lock&&'bloqueada',c.plot===false&&'no se imprime'].filter(Boolean).join(', ');
+function textosHtml(q){const n=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase(),l=A().textos.filter(t=>n(t.t).includes(n(q)));return l.length?tabla(['Texto','Capa'],l.slice(0,400).map(t=>[E(t.t),E(t.capa)]))+(l.length>400?nada(`Se muestran 400 de ${N(l.length)}.`):''):nada('Ningún texto coincide.')}
+function render(){const r=A();
+ $('tabs').innerHTML=fs.map((f,i)=>`<button data-i="${i}" aria-pressed="${i===act}">${E(f.nombre)}</button>`).join('');
+ $('nota').textContent=(r.ejemplo?'Archivo de ejemplo. ':'')+(cad(r)?'Espacio modelo':'Vista isométrica de las aristas')+(r.cortado?'. Dibujo parcial por su tamaño; los conteos sí están completos.':'');
+ const L=r.capas.map((c,i)=>[c,i]).sort((a,b)=>b[0].tot-a[0].tot);
+ $('lista').innerHTML=`<p>${cad(r)?'Capas':'Etiquetas'} y número de objetos. Toca una para resaltarla.</p>`+L.map(([c,i])=>`<button data-c="${i}" aria-pressed="${sel===i}"${c.tot||r.geo[i]?'':' class="v"'}><i style="background:${color(c)}"></i><span>${E(c.n)}</span><span>${N(c.tot)}</span></button>`).join('');
+ const T=Object.entries(r.tipos).sort((a,b)=>b[1]-a[1]),mx=T[0]?.[1]||1,h=[];
+ h.push(sec('Posibles problemas',r.obs.length?`<ul class="o">${r.obs.map(o=>`<li><b>${o.cod||'·'}</b><span>${o.cod?`<span class="m">${C[o.cod]}</span><br>`:''}${E(o.t)}</span></li>`).join('')}</ul>`:nada('Las reglas automáticas no marcaron nada.'),1));
+ if(cad(r))h.push(sec(`Capas (${r.capas.length})`,`<div class="scroll${r.capas.length>14?' tope':''}">${tabla(['Capa','Tipo de línea','Grosor','Estado','Qué contiene','#Objetos'],L.map(([c])=>[`<i style="background:${color(c)}"></i> ${E(c.n)}`,E(c.lt),E(c.lw),estado(c)||'visible',c.tot?top3(c.tipos):(c.enBloques?'solo dentro de bloques':'vacía'),N(c.tot)]))}</div>`,1));
+ else h.push(sec(`Etiquetas (${r.capas.length})`,tope(tabla(['Etiqueta','Qué contiene','#Objetos'],L.map(([c])=>[`<i style="background:${color(c)}"></i> ${E(c.n)}${c.off?' (oculta)':''}`,c.tot?top3(c.tipos):'vacía',N(c.tot)])),L.length),1));
+ if(cad(r))h.push(sec('Qué tipo de plano parece',r.dibujo.length?tabla(['Contenido probable','Pista'],r.dibujo.map(d=>[E(d.n),E(d.ev.join(', '))])):nada('Ningún texto, capa o layout dice si es planta, corte o fachada.')));
+ h.push(sec(`Tipos de objeto (${N(r.total)} en total)`,T.map(([k,v])=>`<div class="bar"><span>${E(k)}</span><u style="width:${v/mx*100}%"></u><span class="n">${N(v)}</span></div>`).join('')||nada('Sin objetos.')));
+ h.push(sec('Datos del archivo',`<dl>${r.meta.map(([a,b])=>`<dt>${E(a)}</dt><dd>${E(b)}</dd>`).join('')}</dl>`));
+ const u=cad(r)?'':' m';
+ h.push(sec(`Cotas (${N(r.cotas.length)})`,r.cotas.length?tope(tabla(['Tipo','Capa','Texto a mano','#Mide'],r.cotas.slice(0,400).map(c=>[E(c.tipo),E(c.capa),c.alterada?`<mark>${E(c.texto)}</mark>`:'',c.valor==null?'—':c.ang?F(c.valor*180/Math.PI)+'°':F(c.valor)+u])),r.cotas.length):nada('No hay cotas.')));
+ h.push(sec(`${cad(r)?'Bloques':'Componentes y grupos con nombre'} (${N(r.bloques.length)})`,r.bloques.length?tope(tabla(['Nombre',cad(r)?'#Objetos dentro':'#Caras dentro','#Usos'],r.bloques.slice(0,400).map(b=>[E(b.n)+(b.tipo==='Grupo'?' <span class="m">grupo</span>':''),N(b.objetos),N(b.usos)+(b.anidado?` (+${b.anidado} en otros)`:'')])),r.bloques.length):nada('No hay ninguno.')));
+ if(cad(r))h.push(sec(`Layouts (${r.layouts.length})`,r.layouts.length?tabla(['Nombre','Papel','Ventanas y escala','CTB'],r.layouts.map(l=>[E(l.n),E(l.papel||'—'),l.ventanas?l.ventanas+(l.escalas.length?' ('+l.escalas.join(', ')+')':''):'ninguna',E(l.ctb||'—')])):nada('No hay layouts.')));
+ else{h.push(sec(`Materiales (${r.materiales.length})`,r.materiales.length?tope(tabla(['Material','Textura','Se usa'],r.materiales.map(m=>[`<i style="background:${m.col}"></i> ${E(m.n)}`,m.textura?'sí':'no',m.usado?'sí':'no'])),r.materiales.length):nada('No hay materiales.')));
+  h.push(sec(`Escenas (${r.escenas.length})`,r.escenas.length?tabla(['Escena','Cámara','#Etiquetas ocultas'],r.escenas.map(e=>[E(e.n),e.paralela?'paralela':'perspectiva',e.ocultas])):nada('No hay escenas.')))}
+ h.push(sec(`Textos (${N(r.textos.length)})`,r.textos.length?`<input id="busca" type="search" placeholder="Buscar en los textos" aria-label="Buscar en los textos"><div class="tope" id="tx" tabindex="0">${textosHtml('')}</div>`:nada('No hay textos.'),1));
+ $('cuerpo').innerHTML=h.join('');if($('busca'))$('busca').oninput=e=>$('tx').innerHTML=textosHtml(e.target.value);
+ const G=fs.filter(f=>!f.ejemplo);$('grupo').hidden=G.length<2;if(G.length>1)$('tg').innerHTML=tabla(GH,grupo(G).map(f=>f.map(E)));
+ ajusta()}
+const GH=['Archivo','Formato','#Objetos','#Capas','#En capa 0 o sin etiqueta','#Cotas','#Cotas a mano','#Textos','#Bloques o componentes','Códigos posibles','Última modificación','Tiempo de edición'];
+const grupo=G=>G.map(r=>{const m=Object.fromEntries(r.meta);return[r.nombre,r.formato,r.total,r.capas.length,(r.capas.find(c=>c.n==='0'||c.n==='Sin etiqueta')||{tot:0}).tot,r.cotas.length,r.cotas.filter(c=>c.alterada).length,r.textos.length,r.bloques.filter(b=>b.usos).length,[...new Set(r.obs.map(o=>o.cod).filter(Boolean))].join(', '),m['Última modificación']||'—',m['Tiempo de edición acumulado']||'—']});
+function informe(r){const l=[],p=(...x)=>l.push(...x),T=t=>Object.entries(t).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${k}: ${v}`).join(', ');
+ p(`DATOS EXTRAÍDOS DE ${r.nombre}`,'(Extracción automática del archivo. No incluye la imagen del plano: lo visual no se puede juzgar con estos datos.)','','ARCHIVO',...r.meta.map(m=>`- ${m[0]}: ${m[1]}`),`- Objetos en total: ${r.total}`,`- Tipos de objeto: ${T(r.tipos)}`);
+ if(r.dibujo.length)p(`- Contenido probable: ${r.dibujo.map(d=>d.n+' ['+d.ev.join(', ')+']').join('; ')}`);
+ p('',cad(r)?'CAPAS':'ETIQUETAS',...r.capas.map(c=>`- ${c.n} | color ${c.ix?'ACI '+c.ix:c.col}${cad(r)?` | línea ${c.lt} | grosor ${c.lw}`:''}${estado(c)?' | '+estado(c):''} | ${c.tot} objetos${c.tot?' ('+T(c.tipos)+')':''}`));
+ p('',cad(r)?'BLOQUES':'COMPONENTES',...(r.bloques.length?r.bloques.slice(0,150).map(b=>`- ${b.n}: ${b.usos} usos`):['- ninguno']));
+ p('','COTAS',`- ${r.cotas.length} en total`,...r.cotas.slice(0,150).map(c=>`- ${c.tipo}: ${c.valor==null?'sin medida':c.ang?F(c.valor*180/Math.PI)+'°':F(c.valor)+(cad(r)?'':' m')}${c.alterada?` (texto escrito a mano: "${c.texto}")`:''} [${c.capa}]`));
+ if(r.layouts.length)p('','LAYOUTS',...r.layouts.map(x=>`- ${x.n} | papel ${x.papel||'?'} | ventanas ${x.ventanas}${x.escalas.length?' a '+x.escalas.join(', '):''} | CTB ${x.ctb||'ninguno'}`));
+ if(r.materiales)p('','MATERIALES',...(r.materiales.length?r.materiales.slice(0,150).map(m=>`- ${m.n}${m.usado?'':' (sin usar)'}`):['- ninguno']),'','ESCENAS',...(r.escenas.length?r.escenas.map(e=>'- '+e.n):['- ninguna']));
+ p('','TEXTOS',...(r.textos.length?r.textos.slice(0,300).map(t=>`- "${t.t}" [${t.capa}]`):['- ninguno']));if(r.textos.length>300)p(`- (${r.textos.length-300} más)`);
+ p('','POSIBLES PROBLEMAS (reglas automáticas, por confirmar)',...(r.obs.length?r.obs.map(o=>`- ${o.cod?o.cod+' '+C[o.cod]+': ':''}${o.t}`):['- ninguno']));return l.join('\n')}
+
+/* eventos */
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b){act=+b.dataset.i;sel=null;render()}};
+$('lista').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.c;sel=sel===i?null:i;for(const x of $('lista').querySelectorAll('button'))x.setAttribute('aria-pressed',+x.dataset.c===sel);pinta()};
+const avisa=t=>{$('aviso').textContent=t;setTimeout(()=>$('aviso').textContent='',4000)};
+$('copia').onclick=async()=>{const t=informe(A());try{await navigator.clipboard.writeText(t);avisa('Informe copiado. Pégalo en el chat.')}catch{const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();const ok=document.execCommand('copy');a.remove();avisa(ok?'Informe copiado. Pégalo en el chat.':'El navegador no dejó copiar.')}};
+const base=()=>A().nombre.replace(/\.[^.]+$/,''),baja=async(filename,data)=>{try{await dl.save({filename,data})}catch{avisa('No se descargó.')}};
+$('dtxt').onclick=()=>baja(base()+'-informe.txt',informe(A()));
+$('djson').onclick=()=>{const{geo,txt,caja,...r}=A();baja(base()+'-datos.json',JSON.stringify(r,null,1))};
+$('dcsv').onclick=()=>{const q=v=>{let s=String(v);if(/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};baja('comparacion.csv','﻿'+[GH.map(x=>x.replace('#','')),...grupo(fs.filter(f=>!f.ejemplo))].map(r=>r.map(q).join(',')).join('\r\n'))};
+self.claude?.use?.('downloads').then(d=>{if(d){dl=d;for(const i of['dtxt','djson','dcsv'])$(i).hidden=false}}).catch(()=>{});
+const dice=(t,mal)=>{$('estado').hidden=!t;$('estado').className=mal?'mal':'';$('estxt').textContent=t||''};
+
+/* lector: en segundo plano y, si el navegador no lo permite, en la página */
+let wk=null,directo=false,nid=0;
+const carga=()=>new Promise((ok,no)=>{if(self.leeArchivo)return ok();const s=document.createElement('script');s.src='lector.js';s.onload=ok;s.onerror=()=>no(Error('No se pudo cargar el lector. Recarga la página.'));document.head.append(s)});
+async function lee(f,av){const buf=await f.arrayBuffer();
+ if(!directo){try{wk??=new Worker('lector.js');const id=++nid;return await new Promise((ok,no)=>{wk.onmessage=e=>{const d=e.data;if(d.id!==id)return;if(d.av)av(d.av);else if(d.err)no(Object.assign(Error(d.err),{propio:1}));else ok(d.r)};wk.onerror=e=>{e.preventDefault?.();no(Error('fondo'))};wk.postMessage({id,buf,nombre:f.name})})}catch(e){wk?.terminate();wk=null;if(e.propio&&!/Failed to fetch|NetworkError|Load failed/i.test(e.message))throw e;directo=true}}
+ await carga();return self.leeArchivo(buf,f.name,av)}
+let cola=Promise.resolve();
+function abre(l){l=[...l];if(!l.length)return;cola=cola.then(async()=>{const mal=[];let pri=-1;for(const[i,f]of l.entries()){const pre=l.length>1?`${i+1} de ${l.length}: `:'';dice(pre+f.name);try{if(f.size>3e8)throw Error('pesa más de 300 MB.');const r=await lee(f,t=>dice(pre+f.name+'. '+t));fs=fs.filter(x=>!x.ejemplo);fs.push(r);if(pri<0)pri=fs.length-1;act=pri;sel=null;render()}catch(e){mal.push(f.name+': '+e.message)}await new Promise(r=>setTimeout(r))}
+ dice(mal.length?'No se pudo leer '+mal.join(' · ')+' Si es un DWG, prueba a guardarlo como DXF. Si es un SKP, guárdalo en una versión anterior.':'',mal.length)})}
+$('abre').onclick=()=>$('archivo').click();$('archivo').onchange=e=>{abre(e.target.files);e.target.value=''};
+let ar=0;addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('arr');clearTimeout(ar);ar=setTimeout(()=>document.body.classList.remove('arr'),200)});
+addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('arr');abre(e.dataTransfer.files)});
+render();
+}</script></body></html>
