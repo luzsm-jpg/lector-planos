@@ -2,6 +2,7 @@ import {LibreDwg,createModule} from '@mlightcad/libredwg-web/lib/libredwg.js';
 import {parseSkp} from 'openskp';
 import {gunzipSync} from 'fflate';
 import ACI from './aci.json';
+import {leeMax,leeFbx,esOle} from './max.js';
 
 const TIPOS={LINE:'Línea',LWPOLYLINE:'Polilínea',POLYLINE2D:'Polilínea 2D',POLYLINE3D:'Polilínea 3D',CIRCLE:'Círculo',ARC:'Arco',ELLIPSE:'Elipse',SPLINE:'Spline (curva)',POINT:'Punto',TEXT:'Texto de una línea',MTEXT:'Texto múltiple',ATTDEF:'Definición de atributo',INSERT:'Bloque insertado',HATCH:'Achurado',DIMENSION:'Cota',LEADER:'Directriz',MULTILEADER:'Directriz múltiple',MLINE:'Multilínea',XLINE:'Línea auxiliar infinita',RAY:'Rayo',SOLID:'Sólido 2D','3DFACE':'Cara 3D','3DSOLID':'Sólido 3D',REGION:'Región',IMAGE:'Imagen insertada',WIPEOUT:'Máscara (wipeout)',ACAD_TABLE:'Tabla',TOLERANCE:'Tolerancia',MESH:'Malla',OLE2FRAME:'Objeto OLE pegado',PDFUNDERLAY:'PDF de fondo'};
 const UN={0:'Sin unidad',1:'Pulgadas',2:'Pies',4:'Milímetros',5:'Centímetros',6:'Metros',7:'Kilómetros',14:'Decímetros'};
@@ -181,7 +182,9 @@ async function lee(buf,nombre,av){
  let r;if(/^AC1\d{3}/.test(cab)||(/^AC/.test(cab)&&ext==='dwg'))r=await leeCad(buf,'DWG',av);
  else if(ext==='dxf')r=await leeCad(buf,'DXF',av);
  else if(ext==='skp')r=leeSkp(buf,av);
- else throw Error(ext==='dwg'?'No es un DWG válido: el contenido no corresponde a la extensión.':'Solo se leen archivos DWG, DXF y SKP.');
+ else if(ext==='max'){if(!esOle(u))throw Error('No es un archivo .max válido.');av?.('Leyendo la escena');r=leeMax(u)}
+ else if(ext==='fbx'){av?.('Leyendo el modelo');r=leeFbx(u,dibujo())}
+ else throw Error(ext==='dwg'?'No es un DWG válido: el contenido no corresponde a la extensión.':'Solo se leen archivos DWG, DXF, SKP, MAX y FBX.');
  r.nombre=nombre;r.bytes=u.length;
  r.geo=Array.from(r.geo,g=>g?Float64Array.from(g):null);
  return r;

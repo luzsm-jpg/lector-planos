@@ -1,6 +1,6 @@
 # Lector de planos y modelos
 
-Extrae datos de archivos DWG, DXF y SKP sin AutoCAD ni SketchUp: capas, tipos de objeto, textos, cotas, bloques, layouts, etiquetas, materiales y escenas. También marca posibles errores de dibujo.
+Extrae datos de archivos DWG, DXF, SKP, MAX y FBX sin AutoCAD, SketchUp ni 3ds Max: capas, tipos de objeto, textos, cotas, bloques, layouts, etiquetas, materiales, texturas, modificadores y escenas. También marca posibles errores de dibujo.
 
 ## Cómo leer un archivo
 
@@ -8,7 +8,7 @@ No hay que instalar nada, solo tener Node 20 o posterior:
 
 ```
 node leer.js plano.dwg
-node leer.js entrega1.dwg entrega2.skp
+node leer.js entrega1.dwg entrega2.skp escena.max modelo.fbx
 node leer.js plano.dwg --json
 ```
 
@@ -21,12 +21,13 @@ La carpeta `docs` es la página con visor. Para publicarla: Settings > Pages > D
 ## Límites
 
 - El lector de SKP no es oficial y puede no entender partes de algunos modelos.
+- De un `.max` se leen los datos de la escena, no la geometría. Para medidas y vista del modelo, expórtalo a FBX binario.
 - Los datos no dicen cómo se ve el plano. Para eso hace falta un PDF o una imagen.
 - Las observaciones son pistas, no una calificación.
 
 ## No subas aquí entregas de alumnos
 
-`.gitignore` ya excluye los DWG, DXF, SKP y PDF, salvo el ejemplo.
+`.gitignore` ya excluye los DWG, DXF, SKP, MAX, FBX y PDF, salvo el ejemplo.
 
 ## Licencias
 

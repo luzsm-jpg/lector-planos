@@ -5,6 +5,10 @@ node_modules/
 *.DXF
 *.skp
 *.SKP
+*.max
+*.MAX
+*.fbx
+*.FBX
 *.pdf
 *.PDF
 !ejemplo/casa-ejemplo.dxf
